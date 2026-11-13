@@ -41,10 +41,15 @@ export FAST_moduli_RK4_nm2
 export m3_step
 export moduli_RK4_nm3
 
+export m4_step
+export moduli_RK4_nm4
+
 export ode_num
 export broyden_1d
 export broyden_2d
+export broyden_3d
 export incs_m3
+export incs_m4
 
 include("aux.jl")
 export energy_m2

@@ -83,7 +83,7 @@ function energy_moduli(model::String,moduli::String,space::Array{Float64},M0,dM0
 		V_int = zeros(Float64, N)
 
 		println()
-		@showprogress 1 "Computing energy..." for t in 1:N
+		@showprogress 1 "vin = $(dM0[1][1]) -- Computing energy..." for t in 1:N
 			e 		= zeros(Float64, nm,length(space))
 			Vdens 	= zeros(Float64, length(space))
 

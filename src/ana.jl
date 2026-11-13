@@ -90,41 +90,56 @@ function omega_flight_shape(a::Array{Float64},B::Array{Float64})
 		end
 	end
 
-	ti = ts[2]
-	tf = ts[3]
-	
-	# slice arrays
+	if length(ts) > 2
 
-	t_slice = t_vals[ti:tf] .- ti*dt
-	B_slice = B[ti:tf]
+		ti = ts[2]
+		tf = ts[3]
+			
+		# slice arrays
 
-	# fit
-    
-	model(t_slice,coef) = coef[1] .+ coef[2].*t_slice .+ coef[3].*cos.(coef[4].*t_slice .+ coef[5])
-   
-	# checks
-	m  = (t_vals .>= ti*dt) .& (t_vals .<= tf*dt)
-	println()
-	println("npts = ", count(m), "  length = ", tf*dt - ti*dt, "  periods ≈ ", (tf*dt - ti*dt)/(2*pi/1.66))
-	println("extrema of B: ", extrema(B[m]), "  any NaN: ", any(!isfinite, B[m]))
-	println() 
+		t_slice = t_vals[ti:tf] .- ti*dt
+		B_slice = B[ti:tf]
 
-	best = nothing
-    for omega_test in (0.8*omega_0, omega_0, 1.2*omega_0), phi_test in (0, pi/2, pi, 3*pi/2)
-        f = curve_fit(model, t_slice, B_slice, [mean(B_slice), 0.0, (maximum(B_slice)-minimum(B_slice))/2, omega_test, phi_test])
-        (best === nothing || sum(f.resid.^2) < sum(best.resid.^2)) && (best = f)
+		# fit
+			
+		model(t_slice,coef) = coef[1] .+ coef[2].*t_slice .+ coef[3].*cos.(coef[4].*t_slice .+ coef[5])
+		   
+		# checks
+		#m  = (t_vals .>= ti*dt) .& (t_vals .<= tf*dt)
+		#println()
+		#println("npts = ", count(m), "  length = ", tf*dt - ti*dt, "  periods ≈ ", (tf*dt - ti*dt)/(2*pi/1.66))
+		#println("extrema of B: ", extrema(B[m]), "  any NaN: ", any(!isfinite, B[m]))
+		#println() 
+
+		best = nothing
+		for omega_test in (0.8*omega_0, omega_0, 1.2*omega_0), phi_test in (0, pi/2, pi, 3*pi/2)
+			f = curve_fit(model, t_slice, B_slice, [mean(B_slice), 0.0, (maximum(B_slice)-minimum(B_slice))/2, omega_test, phi_test])
+			(best === nothing || sum(f.resid.^2) < sum(best.resid.^2)) && (best = f)
+		end
+
+		p  = best.param
+		se = try stderror(best) catch; fill(NaN, 5) end
+
+		results = Dict(
+			"B0"    => clean(p[1]), "B0_err"    => clean(se[1]),
+			"B1"    => clean(p[2]), "B1_err"    => clean(se[2]),
+			"B2"    => clean(p[3]), "B2_err"    => clean(se[3]),
+			"omega" => clean(p[4]), "omega_err" => clean(se[4]),
+			"phi"   => clean(p[5]), "phi_err"   => clean(se[5]),
+		)
+
+	else
+		results = Dict(
+        	"B0"    => 0., "B0_err"    => 0.,
+        	"B1"    => 0., "B1_err"    => 0.,
+        	"B2"    => 0., "B2_err"    => 0.,
+        	"omega" => 0., "omega_err" => 0.,
+        	"phi"   => 0., "phi_err"   => 0.,
+ 		)
 	end
+			
+	return results
 
-	p  = best.param
-    se = try stderror(best) catch; fill(NaN, 5) end
-
-	return Dict(
-        "B0"    => clean(p[1]), "B0_err"    => clean(se[1]),
-        "B1"    => clean(p[2]), "B1_err"    => clean(se[2]),
-        "B2"    => clean(p[3]), "B2_err"    => clean(se[3]),
-        "omega" => clean(p[4]), "omega_err" => clean(se[4]),
-        "phi"   => clean(p[5]), "phi_err"   => clean(se[5]),
-    )
 end
 
 

@@ -258,6 +258,60 @@ function m3_step(model::String,moduli::String,gamma::Float64,x::Vector{Float64},
     return ddot
 end
 
+function m4_step(model::String,moduli::String,gamma::Float64,x::Vector{Float64}, M0::Vector{Float64}, dM0::Vector{Float64})
+    
+    # params
+    dx = x[2]-x[1]
+
+    # coefficient functions
+    e = zeros(Float64, 4,length(x))
+    H = zeros(Float64, 4,4,length(x))
+    dW = zeros(Float64, 4,length(x))
+
+    @threads for idx in 1:length(x)
+        e[:,idx] .= ForwardDiff.gradient(M -> F_kak(model,moduli,x[idx],M,gamma), M0)
+        
+        H[:,:,idx] .= ForwardDiff.hessian(M -> F_kak(model,moduli,x[idx],M,gamma), M0)
+        
+        dW[:,idx] .= ForwardDiff.gradient(M -> W_kak(model,moduli,x[idx],M,gamma), M0)
+    end
+
+    #--- numerical integrals
+    ddot = zeros(Float64, 4)
+    D = zeros(Float64, 3)
+    G = zeros(Float64, 3,3)
+    
+    # terms
+	G = e * e' * dx
+
+	H_dM = dropdims(sum(H .* (dM0 * dM0'), dims=(1,2)), dims=(1,2))
+	He = vec(sum(e .* reshape(H_dM, 1, :), dims=2)) .* dx
+
+	pW = -sum(dW, dims=2) .* dx
+	pW = vec(pW)
+	
+    D = pW .- He
+
+	###
+    
+    if any(!isfinite, G) || rank(G) < size(G, 1)
+    	ddot = [0.,0.,0.,0.]
+    else
+    	ddot = G \ D
+    end
+
+    #-- debug
+    #==
+    println("pW_2 = ", pW_2, "  pW_3 = ", pW_3)
+    println("He_2 = ", He_2, "  He_3 = ", He_3)
+    println("cond(G) = ", cond(G))
+    ==#
+    #--
+    
+    return ddot
+end
+
+
 
 # 4th-order Runge-Kutta (numerical)
 
@@ -509,6 +563,140 @@ function moduli_RK4_nm3(type::String,model::String,moduli::String,incs::Array{Fl
     end
 
     return l1,ld1,l2,ld2,l3,ld3
+end
+
+function moduli_RK4_nm4(type::String,model::String,moduli::String,incs::Array{Float64},space::Array{Float64},time::Array{Float64})
+    # incs : Vector{Float64} : initial conditions : [m1_0,dm1_0, m2_0,dm2_0, m3_0,dm3_0, m4_0,dm4_0]
+
+    # unpacking
+    dt 	= time[2]
+    N 	= time[1]/dt
+
+    x1 	= incs[1]
+    dx1 = incs[2]
+    x2 	= incs[3]
+    dx2 = incs[4]
+    x3	= incs[5]
+    dx3 = incs[6]
+	x4 	= incs[7]
+	dx4 = incs[8]
+       
+    # initialization
+    l1 	= Float64[]
+    ld1 = Float64[]
+    l2 	= Float64[]
+    ld2 = Float64[]
+    l3 	= Float64[] 
+    ld3 = Float64[]
+	l4 	= Float64[]
+	ld4 = Float64[]
+
+	### gamma sampling only
+	#vs = range(0.0, 0.5, length=50)
+	#gamma_vals = 1 ./ sqrt.(1 .- vs .^ 2) 
+	#gamma = 2.294157338705618 # v=0.9
+	#gamma = 7.088812050083354 # v=0.99
+	###
+
+    # gamma selection
+    if moduli == "bpR2"
+        gamma = 0.
+    elseif moduli == "mbpR2"
+        #gamma = 1/sqrt(1-incs[2]^2)
+        gamma = gamma_vals[19] # do gamma_idx+1
+	end
+
+    t = 0.
+
+    println()
+    println("#--------------------------------------------------#")
+    println()
+    println("KAK collision: M1=$(incs[1]), dM1=$(incs[2]), M2=$(incs[3]), dM2=$(incs[4]), M3=$(incs[5]), dM3=$(incs[6]), M4=$(incs[7]), dM4=$(incs[8]), gamma=$(gamma)")
+    println()
+
+    #---------- RK4
+    @showprogress 1 "Computing..." for n in 1:1:N 
+        @inbounds @fastmath begin
+	    	# save data
+        	push!(l1,x1)
+        	push!(ld1,dx1)
+            push!(l2,x2)
+            push!(ld2,dx2)
+	    	push!(l3,x3)
+	    	push!(ld3,dx3)
+			push!(l4,x4)
+			push!(ld4,dx4)
+	
+            # compute next step
+            t = t+dt
+            
+            if type == "fr"
+				ddot_step_1 = m4_step(model,moduli,gamma, space, [x1,x2,x3,x4], [dx1,dx2,dx3,dx4])
+                k1_1 		= dt*dx1
+                k1_d1 		= dt*ddot_step_1[1]
+                k1_2 		= dt*dx2
+                k1_d2 		= dt*ddot_step_1[2]
+				k1_3 		= dt*dx3
+				k1_d3		= dt*ddot_step_1[3]
+				k1_4		= dt*dx4
+				k1_d4		= dt*ddot_step_1[4]
+
+                ddot_step_2 = m4_step(model,moduli,gamma, space, [x1+k1_1/2., x2+k1_2/2., x3+k1_3/2., x4+k1_4/2.], [dx1+k1_d1/2., dx2+k1_d2/2., dx3+k1_d3/2., dx4+k1_d4/2.])
+                k2_1 		= dt*(dx1 + k1_d1/2.)
+                k2_d1 		= dt*ddot_step_2[1]
+                k2_2 		= dt*(dx2 + k1_d2/2.)
+                k2_d2 		= dt*ddot_step_2[2]
+				k2_3		= dt*(dx3 + k1_d3/2.)
+				k2_d3		= dt*ddot_step_2[3]
+				k2_4		= dt*(dx4 + k1_d4/2.)
+				k2_d4		= dt*ddot_step_2[4]
+
+                ddot_step_3 = m4_step(model,moduli,gamma, space, [x1+k2_1/2., x2+k2_2/2., x3+k2_3/2., x4+k2_4/2.], [dx1+k2_d1/2., dx2+k2_d2/2., dx3+k2_d3/2., dx4+k2_d4/2.])
+                k3_1 		= dt*(dx1 + k2_d1/2.)
+                k3_d1 		= dt*ddot_step_3[1]
+                k3_2 		= dt*(dx2 + k2_d2/2.)
+                k3_d2 		= dt*ddot_step_3[2]
+				k3_3 		= dt*(dx3 + k2_d3/2.)
+				k3_d3		= dt*ddot_step_3[3]
+				k3_4		= dt*(dx4 + k2_d4/2.)
+				k3_d4		= dt*ddot_step_3[4]
+
+                ddot_step_4 = m4_step(model,moduli,gamma, space, [x1+k3_1, x2+k3_2, x3+k3_3, x4+k3_4], [dx1+k3_d1, dx2+k3_d2, dx3+k3_d3, dx4+k3_d4])
+                k4_1 		= dt*(dx1 + k3_d1)
+                k4_d1 		= dt*ddot_step_4[1]
+                k4_2 		= dt*(dx2 + k3_d2)
+                k4_d2 		= dt*ddot_step_4[2]
+				k4_3		= dt*(dx3 + k3_d3)
+				k4_d3		= dt*ddot_step_4[3]
+				k4_4		= dt*(dx4 + k3_d4)
+				k4_d4		= dt*ddot_step_4[4]
+
+            elseif type == "interp"
+				# nothing	
+	    	end
+
+            x1n 	= x1 	+ k1_1/6. 	+ k2_1/3. 	+ k3_1/3. 	+ k4_1/6. 
+            dx1n	= dx1 	+ k1_d1/6. 	+ k2_d1/3. 	+ k3_d1/3. 	+ k4_d1/6. 
+            x2n 	= x2 	+ k1_2/6. 	+ k2_2/3. 	+ k3_2/3. 	+ k4_2/6. 
+            dx2n 	= dx2 	+ k1_d2/6. 	+ k2_d2/3. 	+ k3_d2/3. 	+ k4_d2/6. 
+            x3n 	= x3 	+ k1_3/6. 	+ k2_3/3. 	+ k3_3/3. 	+ k4_3/6. 
+            dx3n 	= dx3 	+ k1_d3/6. 	+ k2_d3/3. 	+ k3_d3/3. 	+ k4_d3/6. 
+	        x4n 	= x4 	+ k1_4/6. 	+ k2_4/3. 	+ k3_4/3. 	+ k4_4/6. 
+            dx4n 	= dx4 	+ k1_d4/6. 	+ k2_d4/3. 	+ k3_d4/3. 	+ k4_d4/6. 
+	
+            # update variables
+            x1 	= x1n
+            dx1 = dx1n
+            x2 	= x2n
+            dx2 = dx2n
+	    	x3 	= x3n
+	    	dx3 = dx3n
+			x4  = x4n
+			dx4 = dx4n 
+        end
+    end
+
+    return l1,ld1,l2,ld2,l3,ld3,l4,ld4
 end
 
 
@@ -1031,6 +1219,61 @@ function broyden_2d(s::Float64,model::String,moduli::String,gamma::Float64,x::Ve
  
 end
 
+function broyden_3d(s::Float64,model::String,moduli::String,gamma::Float64,x::Vector{Float64}, M0::Vector{Float64})
+
+    M1 = [M0[2]]
+    M2 = [M0[3]]
+	M3 = [M0[4]]
+    a0 = M0[1]
+
+    J = Matrix(I, 3,3)
+
+    # main loop
+    h = 0.0001
+    prec = 1e-8
+    max_nit = 35
+
+    W(varM0) = ode_num(s,model,moduli,gamma,x,varM0)
+
+    epsilon = 1
+    nit = 0
+    while epsilon > prec && nit < max_nit
+    	nit = nit + 1		
+
+		# update moduli
+		Mtemp = [a0,M1[end], M2[end], M3[end]]
+
+		# compute residual
+		Ftemp = ForwardDiff.gradient(M -> W(M), Mtemp)
+					
+		# update
+		delta_m = -J \ Ftemp[2:4]
+
+		new_m1 = Mtemp[2] + delta_m[1]
+		new_m2 = Mtemp[3] + delta_m[2]
+		new_m3 = Mtemp[4] + delta_m[3]
+
+		Y = ForwardDiff.gradient(M -> W(M), [a0,new_m1,new_m2,new_m3])[2:4] .- Ftemp[2:4]
+		J += ((Y - J*delta_m) * delta_m')/(delta_m' * delta_m)
+
+		# check termination
+		Fnew = ForwardDiff.gradient(M -> W(M), [a0,new_m1,new_m2,new_m3])
+		epsilon = norm(Fnew[2:4])
+
+		# save data
+		println("gamma = $(gamma)")
+		println("Step $(nit): (m1,m2,m3) = ($(new_m1),$(new_m2),$(new_m3))")
+
+		push!(M1,new_m1); push!(M2,new_m2); push!(M3,new_m3)
+    end
+
+    println("Iterations = $(nit)/$(max_nit)")
+
+    return M1[end],M2[end],M3[end]
+ 
+end
+
+
 #
 
 function incs_m3(model::String,moduli::String,gamma::Float64,x::Vector{Float64})
@@ -1072,5 +1315,46 @@ function incs_m3(model::String,moduli::String,gamma::Float64,x::Vector{Float64})
     println("Max residual: C2 = $(maximum(abs.(resid2)))")
     ==#
     return cf1,cf2, Ms[2,:],Ms[3,:]
+
+end 
+
+function incs_m4(model::String,moduli::String,gamma::Float64,x::Vector{Float64})
+
+    s_vals = range(0.05^2, 0.35^2, length=20)
+    Ms = zeros(Float64, 4,length(s_vals))
+
+    # initial moduli
+    a0 = 10.
+
+    Ms[1,:] .= a0
+    c1_0 = 0.01
+    c2_0 = 0.01
+	c3_0 = 0.01
+
+    # main loop
+    for (s0_idx,s0) in enumerate(s_vals)
+		println("s=$(s0)")
+
+		initial_m1 = s0_idx == 1 ? c1_0 : Ms[2,s0_idx-1]
+		initial_m2 = s0_idx == 1 ? c2_0 : Ms[3,s0_idx-1]
+		initial_m3 = s0_idx == 1 ? c3_0 : Ms[4,s0_idx-1]
+
+		M1,M2,M3 = broyden_3d(s0,model,moduli,gamma,x,[a0,initial_m1,initial_m2,initial_m3])
+		println()
+
+		Ms[2,s0_idx] = M1
+		Ms[3,s0_idx] = M2
+		Ms[4,s0_idx] = M3
+    end
+
+    # fit: c[1] + c[2]x + c[3]x^2 + ... + c[n]x^(n-1) + ...
+    deg = 4
+
+    vmm = hcat([s_vals.^i for i in 0:deg]...)
+    cf1 = vmm \ Ms[2,:] 
+    cf2 = vmm \ Ms[3,:]
+	cf3 = vmm \ Ms[4,:]
+    
+	return cf1,cf2,cf3, Ms[2,:],Ms[3,:],Ms[4,:]
 
 end 
