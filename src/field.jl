@@ -94,13 +94,14 @@ function F_kak(model,moduli,x, M, gamma)
 				-1
 				)
 		elseif moduli == "bpR2"
-			f = ( (-(M[3]*(x+M[1])^2*tanh(x+M[1]))/(tanh(M[1])*cosh(x+M[1])^2))
-				  +tanh(x+M[1])+(M[2]*(x+M[1]))/(tanh(M[1])*cosh(x+M[1])^2)
-				  +(M[3]*(x-M[1])^2*tanh(x-M[1]))/(tanh(M[1])*cosh(x-M[1])^2)-tanh(x-M[1])
-				  -(M[2]*(x-M[1]))/(tanh(M[1])*cosh(x-M[1])^2)-1
-				  + (M[2]/tanh(M[1]))*( sinh(x+M[1])/(cosh(x+M[1]))^2 
-				  - sinh(x-M[1])/(cosh(x-M[1]))^2 )
-				)
+			a = M[1]; B = M[2]; C1 = M[3]; C2 = M[4]
+			f = (
+				(-(C2*(x+a)^2*tanh(x+a))/(tanh(a)*cosh(x+a)^2))
+				+tanh(x+a)+(B*sinh(x+a))/(tanh(a)*cosh(x+a)^2)
+				+(C1*(x+a))/(tanh(a)*cosh(x+a)^2)
+				+(C2*(x-a)^2*tanh(x-a))/(tanh(a)*cosh(x-a)^2)-tanh(x-a)
+				-(B*sinh(x-a))/(tanh(a)*cosh(x-a)^2)-(C1*(x-a))/(tanh(a)*cosh(x-a)^2)-1
+			)			
 
 		end
     end
@@ -211,23 +212,20 @@ function W_kak(model,moduli,x, M,gamma)
 			W = 0.5*(deriv)^2 + U_kak(model,moduli,x,M,gamma)
 		elseif moduli == "bpR2"
 			a = M[1]; B = M[2]; C1 = M[3]; C2 = M[4]
-			deriv = ( (2*C2*(x+a)^2*sinh(x+a)*tanh(x+a))
-					  /(tanh(a)*cosh(x+a)^3)
- 					  -(2*C2*(x+a)*tanh(x+a))/(tanh(a)*cosh(x+a)^2)
-					  -(2*B*sinh(x+a)^2)/(tanh(a)*cosh(x+a)^3)
-					  -(2*C1*(x+a)*sinh(x+a))/(tanh(a)*cosh(x+a)^3)
-					  -(C2*(x+a)^2*sech(x+a)^2)/(tanh(a)*cosh(x+a)^2)
-					  +sech(x+a)^2
-   					  +B/(tanh(a)*cosh(x+a))+C1/(tanh(a)*cosh(x+a)^2)
-					  -(2*C2*(x-a)^2*sinh(x-a)*tanh(x-a))
-					  /(tanh(a)*cosh(x-a)^3)
-					  +(2*C2*(x-a)*tanh(x-a))/(tanh(a)*cosh(x-a)^2)
-					  +(2*B*sinh(x-a)^2)/(tanh(a)*cosh(x-a)^3)
-					  +(2*C1*(x-a)*sinh(x-a))/(tanh(a)*cosh(x-a)^3)
-					  +(C2*(x-a)^2*sech(x-a)^2)
-					  /(tanh(a)*cosh(x-a)^2)-sech(x-a)^2
-					  -B/(tanh(a)*cosh(x-a))-C1/(tanh(a)*cosh(x-a)^2)
-					)
+			deriv = (
+				(2*C2*(x+a)^2*sinh(x+a)*tanh(x+a))/(tanh(a)*cosh(x+a)^3)
+				-(2*C2*(x+a)*tanh(x+a))/(tanh(a)*cosh(x+a)^2)
+				-(2*B*sinh(x+a)^2)/(tanh(a)*cosh(x+a)^3)
+				-(2*C1*(x+a)*sinh(x+a))/(tanh(a)*cosh(x+a)^3)
+				-(C2*(x+a)^2*sech(x+a)^2)/(tanh(a)*cosh(x+a)^2)+sech(x+a)^2
+				+B/(tanh(a)*cosh(x+a))+C1/(tanh(a)*cosh(x+a)^2)
+				-(2*C2*(x-a)^2*sinh(x-a)*tanh(x-a))/(tanh(a)*cosh(x-a)^3)
+				+(2*C2*(x-a)*tanh(x-a))/(tanh(a)*cosh(x-a)^2)
+				+(2*B*sinh(x-a)^2)/(tanh(a)*cosh(x-a)^3)
+				+(2*C1*(x-a)*sinh(x-a))/(tanh(a)*cosh(x-a)^3)
+				+(C2*(x-a)^2*sech(x-a)^2)/(tanh(a)*cosh(x-a)^2)-sech(x-a)^2
+				-B/(tanh(a)*cosh(x-a))-C1/(tanh(a)*cosh(x-a)^2)	 
+			)
 			W = 0.5*(deriv)^2 + U_kak(model,moduli,x,M,gamma)
 
 		end

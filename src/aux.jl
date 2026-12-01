@@ -74,7 +74,14 @@ function energy_moduli(model::String,moduli::String,space::Array{Float64},M0,dM0
 	V	= zeros(Float64, N)
 	E 	= zeros(Float64, N) 
 
-	V_inf0 = pot_kak_m2(model,moduli,space,10.,0.,gamma)
+	a_ref = 10.
+
+	Bgrid = range(-0.3, 0.3, length=3001)
+	Vscan = [pot_kak_m2(model, moduli, space, a_ref, B, gamma) for B in Bgrid]
+	i     = argmin(Vscan)            # refine with a parabola fit if needed
+	B_eq = Bgrid[i]
+
+	V_inf0 = pot_kak_m2(model,moduli,space,a_ref,B_eq,gamma)
 
 	if moduli == "aB" || moduli == "maB"
 	
@@ -105,8 +112,8 @@ function energy_moduli(model::String,moduli::String,space::Array{Float64},M0,dM0
 	
 			V[t] = sum(Vdens)*dx
 
-			V_a[t] = pot_kak_m2(model,moduli,space,M0[1][t],0.,gamma) - V_inf0
-			V_B[t] = pot_kak_m2(model,moduli,space,10.,M0[2][t],gamma) - V_inf0
+			V_a[t] = pot_kak_m2(model,moduli,space,M0[1][t],B_eq,gamma) - V_inf0
+			V_B[t] = pot_kak_m2(model,moduli,space,a_ref,M0[2][t],gamma) - V_inf0
 			V_int[t] = V[t] - V_a[t] - V_B[t] - V_inf0
 	
 			E[t] = sum(T[t,:,:]) + V[t]

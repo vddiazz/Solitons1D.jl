@@ -278,8 +278,8 @@ function m4_step(model::String,moduli::String,gamma::Float64,x::Vector{Float64},
 
     #--- numerical integrals
     ddot = zeros(Float64, 4)
-    D = zeros(Float64, 3)
-    G = zeros(Float64, 3,3)
+    D = zeros(Float64, 4)
+    G = zeros(Float64, 4,4)
     
     # terms
 	G = e * e' * dx
@@ -602,8 +602,8 @@ function moduli_RK4_nm4(type::String,model::String,moduli::String,incs::Array{Fl
     if moduli == "bpR2"
         gamma = 0.
     elseif moduli == "mbpR2"
-        #gamma = 1/sqrt(1-incs[2]^2)
-        gamma = gamma_vals[19] # do gamma_idx+1
+        gamma = 1/sqrt(1-incs[2]^2)
+        #gamma = gamma_vals[19] # do gamma_idx+1
 	end
 
     t = 0.
