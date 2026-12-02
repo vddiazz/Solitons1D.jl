@@ -142,8 +142,91 @@ function omega_flight_shape(a::Array{Float64},B::Array{Float64})
 
 end
 
+function find_bounces(a::Array{Float64})
+	
+	N = length(a)
 
+	ts = []
+	for t in 2:N-1
+		if a[t] < 0 && a[t-1] > a[t] && a[t+1] > a[t] && a[t] < 0 # below 0 to avoid oscillations
+			push!(ts,t)
+		end
+	end
 
+	# average velocity to check that it is positive to avoid long collisions
 
+	return ts
+end
 
+# approximate v_crit using shooting method (bisection)
+function shoot_vcrit(v_lo::Float64,v_hi::Float64,type::String,model::String,moduli::String,space::Array{Float64},time::Array{Float64})
+
+	# initial guess
+	incs_lo = incs_gen(model,moduli,v_lo)
+	incs_hi = incs_gen(model,moduli,v_hi)
+
+	# choose RK4 to use from number of moduli
+	l = "$(Int64(length(incs_lo)/2))"
+	RK4_nm = Dict(
+    	"2" => moduli_RK4_nm2,
+    	"3" => moduli_RK4_nm3,
+		"4" => moduli_RK4_nm4
+	)
+
+	a_lo = first(RK4_nm[l](type,model,moduli,incs_lo,space,time)) 
+	a_hi = first(RK4_nm[l](type,model,moduli,incs_hi,space,time))
+
+	# check on initial guess
+	
+	ts_lo = find_bounces(a_lo)
+	ts_hi = find_bounces(a_hi)
+
+	ok_lo = false; ok_hi = false
+	if length(ts_lo) >= 2
+		ok_lo = true
+	elseif length(ts_hi) == 1
+		ok_hi = true
+	end
+
+	if ok_lo && ok_hi
+		println("Valid initial guess. Continuing...")
+	else
+		println("ERROR: Invalid initial guess")
+		return
+	end
+
+	# bisection loop
+
+	max_nit = 5
+
+	v_bis_vals = zeros(Float64, max_nit)
+
+	nit = 1
+	while nit <= max_nit
+
+		v_bis = (v_lo+v_hi)/2.
+
+		# find minima of bisection
+		incs_bis = copy(incs); incs_bis[2] = v_bis
+
+		a_bis = first(RK4_nm[l](type,model,moduli,incs_bis,space,time)) 
+
+		ts_bis = find_bounces(a_bis)
+
+		# choose new limits
+		if length(ts_bis) == 1
+			v_hi = v_bis
+		elseif length(ts_bis) >= 2
+			v_lo = v_bis
+		end
+	
+		# save and update
+		v_bis_vals[nit] = v_bis
+
+		println("Done: it = $(nit)")
+		nit += 1
+	end
+
+	return v_bis_vals
+end	
 

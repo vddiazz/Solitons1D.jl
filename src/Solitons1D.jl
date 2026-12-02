@@ -12,6 +12,8 @@ include("ana.jl")
 export period_moduli
 export period_ff
 export omega_flight_shape
+export find_bounces
+export shoot_vcrit
 
 include("ff_dynamics.jl")
 export ff_kak
@@ -55,6 +57,7 @@ include("aux.jl")
 export energy_m2
 export energy_moduli
 export pot_kak_m2
+export incs_gen
 
 include("aux_interp.jl")
 export lip
