@@ -184,7 +184,8 @@ function shoot_vcrit(v_lo::Float64,v_hi::Float64,type::String,model::String,modu
 	ok_lo = false; ok_hi = false
 	if length(ts_lo) >= 2
 		ok_lo = true
-	elseif length(ts_hi) == 1
+    end
+	if length(ts_hi) == 1
 		ok_hi = true
 	end
 
@@ -223,9 +224,10 @@ function shoot_vcrit(v_lo::Float64,v_hi::Float64,type::String,model::String,modu
 		# save and update
 		v_bis_vals[nit] = v_bis
 
-		println("Done: it = $(nit)")
 		nit += 1
 	end
+
+    println("v_crit = $((v_lo+v_hi)/2)")
 
 	return v_bis_vals
 end	
