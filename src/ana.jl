@@ -232,3 +232,39 @@ function shoot_vcrit(v_lo::Float64,v_hi::Float64,type::String,model::String,modu
 	return v_bis_vals
 end	
 
+function kak_origin_vals(path::String,model::String,moduli::String,moduli_labels::Array{String},dt::Float64,dx::Float64,out::String)
+
+    x0 = 0.0 # center of mass
+
+    vs = round.(collect(0.1:0.0005:0.3); digits=4)
+
+    n_moduli = length(moduli_labels)
+
+    t0 = 0.
+    tf = 150.
+    N = Int(tf/dt)
+    N_sampled = length(1:10:N)
+
+    ###
+
+    M = zeros(Float64, n_moduli,N_sampled)
+    fs = zeros(Float64, length(vs),N_sampled)
+
+    @showprogress 1 "Computing..." for (idx,v) in enumerate(vs)
+        for i in 1:n_moduli 
+            M[i,:] .= npzread("$(path)/$(moduli_labels[i])_v=-$(v)_dt=$(dt)_dx=$(dx).npy")[1:10:N]
+        end
+
+        gamma = 1/sqrt(1-v^2)
+        
+        f = [F_kak(model,moduli,x0,M[:,t],gamma) for t in 1:N_sampled]
+
+        fs[idx,:] .= f
+
+    end
+
+    return fs
+
+end
+            
+

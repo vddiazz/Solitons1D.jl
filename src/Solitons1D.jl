@@ -14,6 +14,7 @@ export period_ff
 export omega_flight_shape
 export find_bounces
 export shoot_vcrit
+export kak_origin_vals
 
 include("ff_dynamics.jl")
 export ff_kak
